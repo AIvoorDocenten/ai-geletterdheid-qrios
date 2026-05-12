@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AI-geletterdheidsscan voor docenten</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --primary: #0E8A8A;
+    --primary-dark: #086666;
+    --primary-light: #D6F0F0;
+    --accent: #F4A261;
+    --bg: #FAFAF7;
+    --surface: #FFFFFF;
+    --text: #1A1A1A;
+    --text-muted: #5C5C5C;
+    --border: #E5E5E2;
+    --tag-instr-bg: #E6F4F1;
+    --tag-instr-fg: #0E8A8A;
+    --tag-kennis-bg: #FDEFE1;
+    --tag-kennis-fg: #B4651E;
+    --tag-ethisch-bg: #EDE7F6;
+    --tag-ethisch-fg: #5E35B1;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+
+  .font-display { font-family: 'Bricolage Grotesque', sans-serif; letter-spacing: -0.02em; }
+  h1, h2 { margin: 0; }
+  p { margin: 0; }
+
+  .dot-pattern {
+    position: fixed;
+    inset: 0;
+    background-image: radial-gradient(var(--border) 1px, transparent 1px);
+    background-size: 24px 24px;
+    opacity: 0.5;
+    pointer-events: none;
+  }
+  main.container {
+    position: relative;
+    max-width: 768px;
+    margin: 0 auto;
+    padding: 32px 16px;
+  }
+  @media (min-width: 640px) { main.container { padding: 48px 24px; } }
+
+  header.app-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 32px;
+  }
+  .logo-mark {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: var(--primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .logo-title {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+  .logo-sub { font-size: 14px; color: var(--text-muted); }
+
+  .card {
+    background: var(--surface);
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    padding: 24px;
+  }
+  @media (min-width: 640px) { .card { padding: 32px; } }
+  .card-intro h1 {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 32px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    margin-bottom: 12px;
+    line-height: 1.15;
+  }
+  @media (min-width: 640px) { .card-intro h1 { font-size: 38px; } }
+  .lead {
+    font-size: 17px;
+    color: var(--text-muted);
+    line-height: 1.6;
+    margin-bottom: 24px;
+  }
+
+  .dim-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+    margin-bottom: 32px;
+  }
+  @media (min-width: 640px) { .dim-grid { grid-template-columns: repeat(3, 1fr); } }
+  .dim-card { border-radius: 12px; padding: 16px; }
+  .dim-card .dim-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 4px;
+  }
+  .dim-card .dim-text { font-size: 14px; color: var(--text); }
+  .dim-instr   { background: var(--tag-instr-bg); }
+  .dim-instr   .dim-label { color: var(--tag-instr-fg); }
+  .dim-kennis  { background: var(--tag-kennis-bg); }
+  .dim-kennis  .dim-label { color: var(--tag-kennis-fg); }
+  .dim-ethisch { background: var(--tag-ethisch-bg); }
+  .dim-ethisch .dim-label { color: var(--tag-ethisch-fg); }
+
+  .meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 24px;
+    font-size: 14px;
+    color: var(--text-muted);
+  }
+  .meta-row span { display: flex; align-items: center; gap: 8px; }
+
+  .btn-row { display: flex; flex-wrap: wrap; gap: 12px; }
+  button {
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 500;
+    border-radius: 12px;
+    padding: 12px 22px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .btn-primary { background: var(--primary); color: white; }
+  .btn-primary:hover:not(:disabled) { background: var(--primary-dark); transform: translateY(-1px); }
+  .btn-primary:disabled { background: #B8B8B5; cursor: not-allowed; transform: none; }
+  .btn-secondary {
+    background: white;
+    color: var(--primary);
+    border: 1.5px solid var(--primary);
+    padding: 10.5px 20.5px;
+  }
+  .btn-secondary:hover { background: var(--primary-light); }
+  .btn-disabled-look { opacity: 0.5; cursor: not-allowed; }
+
+  .resume-info { font-size: 12px; color: var(--text-muted); margin-top: 16px; }
+
+  .progress-block { margin-bottom: 32px; }
+  .progress-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 8px;
+  }
+  .progress-head .label { font-size: 14px; font-weight: 500; color: var(--text); }
+  .progress-head .pct { font-size: 14px; font-weight: 500; color: var(--primary); }
+  .progress-track {
+    height: 6px;
+    background: var(--primary-light);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--primary);
+    border-radius: 999px;
+    transition: width 0.35s cubic-bezier(.4, 0, .2, 1);
+  }
+  .progress-sub { font-size: 12px; margin-top: 8px; color: var(--text-muted); }
+
+  .category-tag {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .tag-instrumenteel { background: var(--tag-instr-bg);   color: var(--tag-instr-fg); }
+  .tag-kennis        { background: var(--tag-kennis-bg);  color: var(--tag-kennis-fg); }
+  .tag-ethisch       { background: var(--tag-ethisch-bg); color: var(--tag-ethisch-fg); }
+
+  .vraag-tag-row { margin-bottom: 20px; }
+  .vraag-titel {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    margin-bottom: 24px;
+    line-height: 1.35;
+  }
+  @media (min-width: 640px) { .vraag-titel { font-size: 26px; } }
+
+  .opties-list { display: flex; flex-direction: column; gap: 12px; }
+  .option-card {
+    border: 1.5px solid var(--border);
+    background: white;
+    border-radius: 12px;
+    padding: 16px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .option-card:hover { border-color: var(--primary); background: #F7FCFC; }
+  .option-card.selected { border-color: var(--primary); background: var(--primary-light); }
+  .option-card.selected .option-radio { background: var(--primary); border-color: var(--primary); }
+  .option-card.selected .option-radio::after { opacity: 1; }
+  .option-radio {
+    width: 22px;
+    height: 22px;
+    border: 2px solid #C8C8C5;
+    border-radius: 50%;
+    flex-shrink: 0;
+    position: relative;
+    transition: all 0.15s ease;
+  }
+  .option-radio::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 8px;
+    height: 8px;
+    background: white;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    opacity: 0;
+    transition: opacity 0.15s ease;
+  }
+  .option-text { flex: 1; font-size: 15px; line-height: 1.45; }
+  @media (min-width: 640px) { .option-text { font-size: 16px; } }
+
+  .nav-row {
+    margin-top: 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  .nav-counter { font-size: 14px; color: var(--text-muted); }
+
+  .result-head {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  @media (min-width: 640px) {
+    .result-head { flex-direction: row; align-items: flex-end; justify-content: space-between; }
+  }
+  .result-head h2 {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 26px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    margin-bottom: 8px;
+    line-height: 1.2;
+  }
+  @media (min-width: 640px) { .result-head h2 { font-size: 30px; } }
+  .result-head p { color: var(--text-muted); }
+  .total-box { text-align: right; }
+  .total-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+  }
+  .score-badge {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-weight: 600;
+    font-size: 40px;
+    color: var(--primary);
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+  .score-badge .of {
+    font-size: 20px;
+    color: var(--text-muted);
+    margin-left: 2px;
+  }
+  .chart-wrap { position: relative; height: 380px; }
+
+  .duiding-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+    margin: 24px 0;
+  }
+  @media (min-width: 640px) { .duiding-grid { grid-template-columns: repeat(3, 1fr); } }
+  .duiding-card {
+    background: white;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    padding: 20px;
+  }
+  .duiding-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .duiding-score {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-weight: 600;
+    font-size: 24px;
+    letter-spacing: -0.02em;
+  }
+  .duiding-niveau { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+  .duiding-text { font-size: 14px; line-height: 1.5; color: var(--text-muted); }
+
+  details.answer-details {
+    background: white;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    padding: 20px;
+    margin-bottom: 24px;
+  }
+  details.answer-details summary {
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .answer-list { margin-top: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .answer-item {
+    font-size: 14px;
+    border-left: 2px solid var(--border);
+    padding-left: 12px;
+  }
+  .answer-q { font-weight: 500; margin-bottom: 4px; }
+  .answer-a { color: var(--text-muted); }
+
+  .fade-in { animation: fadeIn 0.35s ease forwards; }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @media print {
+    .dot-pattern, .btn-row, .nav-row { display: none !important; }
+    body { background: white; }
+    .card, .duiding-card, details.answer-details { border-color: #ccc; box-shadow: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="dot-pattern"></div>
+
+<main class="container">
+
+  <header class="app-header">
+    <div class="logo-mark">
+      <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+    </div>
+    <div>
+      <div class="logo-title">AI-geletterdheidsscan</div>
+      <div class="logo-sub">voor docenten</div>
+    </div>
+  </header>
+
+  <div id="app"></div>
+
+</main>
+
+<script>
+const VRAGEN = [
+  {
+    id: 1, categorie: 'instrumenteel',
+    vraag: 'Hoe formuleer je opdrachten aan een AI-chatbot zoals ChatGPT of Claude?',
+    opties: [
+      'Ik gebruik (bijna) nooit een AI-chatbot voor mijn werk',
+      'Ik stel korte vragen en bekijk wat ik terugkrijg',
+      'Ik geef context, rol en gewenst format mee in mijn opdracht',
+      'Ik werk iteratief met vervolgprompts en stem mijn aanpak af op het type taak'
+    ]
+  },
+  {
+    id: 2, categorie: 'instrumenteel',
+    vraag: 'Welke AI-tools zet je in voor je onderwijswerk?',
+    opties: [
+      'Ik gebruik geen AI-tools',
+      'Ik gebruik incidenteel \u00e9\u00e9n chatbot',
+      'Ik gebruik meerdere tools voor verschillende taken (tekst, beeld, transcriptie)',
+      'Ik koppel tools aan elkaar in een werkstroom of bouw eigen GPTs of agents'
+    ]
+  },
+  {
+    id: 3, categorie: 'instrumenteel',
+    vraag: 'Hoe ga je om met de antwoorden die een AI je geeft?',
+    opties: [
+      'Ik gebruik het antwoord meestal direct zoals het is',
+      'Ik scan het antwoord vluchtig op opvallende fouten',
+      'Ik controleer feiten en pas de tekst aan op stijl en doelgroep',
+      'Ik vergelijk uitkomsten van verschillende modellen of prompts en kies bewust'
+    ]
+  },
+  {
+    id: 4, categorie: 'instrumenteel',
+    vraag: 'In welke onderwijstaken zet je AI op dit moment in?',
+    opties: [
+      'In geen enkele taak',
+      'Vooral incidenteel, bijvoorbeeld om iets te herschrijven',
+      'Bij meerdere taken zoals voorbereiden, feedback geven en mailen',
+      'Structureel verweven in mijn werkproces, ook bij toetsing en lesontwerp'
+    ]
+  },
+  {
+    id: 5, categorie: 'kennis',
+    vraag: 'Kun je uitleggen hoe een taalmodel zoals ChatGPT tot een antwoord komt?',
+    opties: [
+      'Ik heb daar geen helder beeld bij',
+      'Het zoekt iets op internet en geeft dat terug',
+      'Het voorspelt op basis van patronen in trainingsdata het volgende woord',
+      'Ik kan dit uitleggen inclusief begrippen als tokens, context en finetuning'
+    ]
+  },
+  {
+    id: 6, categorie: 'kennis',
+    vraag: 'Hoe betrouwbaar zijn de feitelijke antwoorden van een AI-chatbot?',
+    opties: [
+      'Wat het zegt zal wel kloppen, het is immers AI',
+      'Soms zit er een foutje in dat je er makkelijk uit kunt halen',
+      'AI kan overtuigend onzin produceren (hallucineren), dus ik controleer altijd',
+      'Ik weet wanneer het risico op hallucinatie hoog is en pas mijn prompts daarop aan'
+    ]
+  },
+  {
+    id: 7, categorie: 'kennis',
+    vraag: 'Wat weet je over waar de kennis van een AI-model vandaan komt?',
+    opties: [
+      'Geen idee',
+      'Het is getraind op data van het internet',
+      'Het is getraind op grote tekstcorpora met een afkapdatum en specifieke selectie',
+      'Ik begrijp dat trainingsdata bias en blinde vlekken bevat en houd daar rekening mee'
+    ]
+  },
+  {
+    id: 8, categorie: 'kennis',
+    vraag: 'Bij welk soort taken werken huidige AI-modellen minder goed?',
+    opties: [
+      'Ik heb geen duidelijk beeld van beperkingen',
+      'Bij hele lange opdrachten gaat het soms mis',
+      'Bij actuele info, rekenwerk en weinig voorkomende onderwerpen werkt het slechter',
+      'Ik kies bewust per taak welk soort model of tool het meest geschikt is'
+    ]
+  },
+  {
+    id: 9, categorie: 'ethisch',
+    vraag: 'Wat doe je met leerlinggegevens als je AI inzet voor je werk?',
+    opties: [
+      'Daar heb ik nog niet bij stilgestaan',
+      'Ik gebruik soms namen of cijfers in een chatbot',
+      'Ik anonimiseer leerlinggegevens voordat ik ze in een AI-tool zet',
+      'Ik werk alleen met tools waarvan de verwerking AVG-conform is geregeld'
+    ]
+  },
+  {
+    id: 10, categorie: 'ethisch',
+    vraag: 'Hoe ga je om met materiaal dat je met AI genereert?',
+    opties: [
+      'Ik heb daar nog geen beeld bij',
+      'Wat eruit komt is mijn materiaal, dat publiceer ik onder mijn naam',
+      'Ik vermeld dat AI is gebruikt en check op auteursrecht in de output',
+      'Ik begrijp de juridische status van AI-output en pas mijn werkwijze daarop aan'
+    ]
+  },
+  {
+    id: 11, categorie: 'ethisch',
+    vraag: 'Wanneer kies je ervoor om iets juist niet door AI te laten doen?',
+    opties: [
+      'Ik laat het meeste door AI doen als dat effici\u00ebnter is',
+      'Bij persoonlijke gesprekken gebruik ik geen AI',
+      'Ik kies bewust voor taken waar eigen denkwerk de kern is (oordeel, relatie)',
+      'Ik weeg per taak af waar AI ondersteunt en waar het mijn ontwikkeling zou ondermijnen'
+    ]
+  },
+  {
+    id: 12, categorie: 'ethisch',
+    vraag: 'Hoe communiceer je naar leerlingen over jouw AI-gebruik en het hunne?',
+    opties: [
+      'Daar hebben we het op school nog niet over',
+      'Ik zeg er weleens iets over als het ter sprake komt',
+      'Ik ben transparant over mijn eigen gebruik en bespreek regels voor leerlingen',
+      'Ik werk met expliciete kaders en bespreek ethische dilemma\u2019s actief'
+    ]
+  }
+];
+
+const CATEGORIE_LABELS = {
+  instrumenteel: 'Instrumentele vaardigheid',
+  kennis: 'Kennis en begrip',
+  ethisch: 'Ethisch handelen'
+};
+
+const CATEGORIE_KLEUREN = {
+  instrumenteel: '#0E8A8A',
+  kennis: '#B4651E',
+  ethisch: '#5E35B1'
+};
+
+const STORAGE_KEY = 'ai-geletterdheid-scan-v1';
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return { antwoorden: {}, huidigeVraag: 0, scherm: 'intro' };
+    return JSON.parse(raw);
+  } catch (e) {
+    return { antwoorden: {}, huidigeVraag: 0, scherm: 'intro' };
+  }
+}
+
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+}
+
+let state = loadState();
+let chartInstance = null;
+
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+const app = document.getElementById('app');
+
+function render() {
+  if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+  if (state.scherm === 'intro') renderIntro();
+  else if (state.scherm === 'vraag') renderVraag();
+  else if (state.scherm === 'resultaat') renderResultaat();
+  saveState();
+}
+
+function renderIntro() {
+  const heeftVoortgang = Object.keys(state.antwoorden).length > 0;
+  app.innerHTML = `
+    <div class="fade-in card card-intro">
+      <h1>Welkom bij de AI-geletterdheidsscan.</h1>
+      <p class="lead">
+        Met deze korte scan krijg je zicht op je eigen AI-geletterdheid op drie dimensies. Je beantwoordt 12 vragen en ontvangt daarna een visueel overzicht.
+      </p>
+
+      <div class="dim-grid">
+        <div class="dim-card dim-instr">
+          <div class="dim-label">Instrumenteel</div>
+          <div class="dim-text">Hoe je AI gebruikt</div>
+        </div>
+        <div class="dim-card dim-kennis">
+          <div class="dim-label">Kennis</div>
+          <div class="dim-text">Wat je over AI weet</div>
+        </div>
+        <div class="dim-card dim-ethisch">
+          <div class="dim-label">Ethisch</div>
+          <div class="dim-text">Hoe je AI inzet met zorg</div>
+        </div>
+      </div>
+
+      <div class="meta-row">
+        <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Circa 5 minuten</span>
+        <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Lokaal opgeslagen</span>
+        <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg> 12 vragen</span>
+      </div>
+
+      <div class="btn-row">
+        <button id="btn-start" class="btn-primary">
+          ${heeftVoortgang ? 'Verder gaan' : 'Start de scan'}
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 12"/></svg>
+        </button>
+        ${heeftVoortgang ? `<button id="btn-reset" class="btn-secondary">Opnieuw beginnen</button>` : ''}
+      </div>
+
+      ${heeftVoortgang ? `<p class="resume-info">Je hebt ${Object.keys(state.antwoorden).length} van 12 vragen beantwoord.</p>` : ''}
+    </div>
+  `;
+
+  document.getElementById('btn-start').onclick = () => {
+    state.scherm = 'vraag';
+    if (Object.keys(state.antwoorden).length === 0) state.huidigeVraag = 0;
+    render();
+  };
+  if (heeftVoortgang) {
+    document.getElementById('btn-reset').onclick = () => {
+      if (confirm('Weet je zeker dat je opnieuw wilt beginnen? Je huidige antwoorden worden gewist.')) {
+        state = { antwoorden: {}, huidigeVraag: 0, scherm: 'intro' };
+        render();
+      }
+    };
+  }
+}
+
+function renderVraag() {
+  const idx = state.huidigeVraag;
+  const vraag = VRAGEN[idx];
+  const huidigAntwoord = state.antwoorden[vraag.id];
+  const beantwoord = Object.keys(state.antwoorden).length;
+  const procent = Math.round((beantwoord / VRAGEN.length) * 100);
+
+  app.innerHTML = `
+    <div class="fade-in">
+      <div class="progress-block">
+        <div class="progress-head">
+          <span class="label">Voortgang</span>
+          <span class="pct">${procent}%</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill" style="width: ${procent}%;"></div></div>
+        <div class="progress-sub">${beantwoord} van ${VRAGEN.length} vragen beantwoord</div>
+      </div>
+
+      <div class="card">
+        <div class="vraag-tag-row">
+          <span class="category-tag tag-${vraag.categorie}">Vraag ${idx + 1} \u2022 ${CATEGORIE_LABELS[vraag.categorie]}</span>
+        </div>
+        <h2 class="vraag-titel">${escapeHtml(vraag.vraag)}</h2>
+
+        <div class="opties-list" id="opties">
+          ${vraag.opties.map((tekst, i) => `
+            <div class="option-card ${huidigAntwoord === (i + 1) ? 'selected' : ''}" data-score="${i + 1}">
+              <div class="option-radio"></div>
+              <div class="option-text">${escapeHtml(tekst)}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="nav-row">
+        <button id="btn-vorige" class="btn-secondary ${idx === 0 ? 'btn-disabled-look' : ''}" ${idx === 0 ? 'disabled' : ''}>Vorige</button>
+        <span class="nav-counter">${idx + 1} / ${VRAGEN.length}</span>
+        <button id="btn-volgende" class="btn-primary" ${huidigAntwoord ? '' : 'disabled'}>
+          ${idx === VRAGEN.length - 1 ? 'Bekijk resultaat' : 'Volgende'}
+        </button>
+      </div>
+    </div>
+  `;
+
+  document.querySelectorAll('.option-card').forEach(card => {
+    card.onclick = () => {
+      const score = parseInt(card.dataset.score, 10);
+      state.antwoorden[vraag.id] = score;
+      saveState();
+      render();
+    };
+  });
+
+  document.getElementById('btn-vorige').onclick = () => {
+    if (state.huidigeVraag > 0) { state.huidigeVraag--; render(); }
+  };
+  document.getElementById('btn-volgende').onclick = () => {
+    if (!state.antwoorden[vraag.id]) return;
+    if (state.huidigeVraag < VRAGEN.length - 1) {
+      state.huidigeVraag++;
+      render();
+    } else {
+      state.scherm = 'resultaat';
+      render();
+    }
+  };
+}
+
+function berekenScores() {
+  const scores = { instrumenteel: [], kennis: [], ethisch: [] };
+  VRAGEN.forEach(v => {
+    const s = state.antwoorden[v.id];
+    if (s) scores[v.categorie].push(s);
+  });
+  const gem = {};
+  Object.keys(scores).forEach(k => {
+    gem[k] = scores[k].length ? scores[k].reduce((a, b) => a + b, 0) / scores[k].length : 0;
+  });
+  return gem;
+}
+
+function duiding(score) {
+  if (score >= 3.5) return { niveau: 'Geavanceerd', tekst: 'Je beweegt je hier zelfstandig en bewust. Goed startpunt om collega\u2019s mee te nemen.' };
+  if (score >= 2.5) return { niveau: 'Ontwikkeld', tekst: 'Je hebt een werkbaar fundament. Verdiepen kan door iteratief te oefenen met complexere taken.' };
+  if (score >= 1.5) return { niveau: 'Beginnend', tekst: 'Je hebt de eerste stappen gezet. Volgende stap is bewuster experimenteren en reflecteren.' };
+  return { niveau: 'Nog te ontwikkelen', tekst: 'Hier valt veel te winnen. Begin met een korte introductie of workshop.' };
+}
+
+function renderResultaat() {
+  const scores = berekenScores();
+  const totaal = (scores.instrumenteel + scores.kennis + scores.ethisch) / 3;
+
+  app.innerHTML = `
+    <div class="fade-in">
+      <div class="card" style="margin-bottom: 24px;">
+        <div class="result-head">
+          <div>
+            <h2>Jouw AI-geletterdheid in beeld</h2>
+            <p>Gemiddelde score per dimensie, op een schaal van 1 tot 4.</p>
+          </div>
+          <div class="total-box">
+            <div class="total-label">Totaal</div>
+            <div class="score-badge">${totaal.toFixed(1)}<span class="of">/4</span></div>
+          </div>
+        </div>
+
+        <div class="chart-wrap">
+          <canvas id="radar"></canvas>
+        </div>
+      </div>
+
+      <div class="duiding-grid">
+        ${['instrumenteel', 'kennis', 'ethisch'].map(k => {
+          const s = scores[k];
+          const d = duiding(s);
+          const kleur = CATEGORIE_KLEUREN[k];
+          return `
+            <div class="duiding-card">
+              <div class="duiding-head">
+                <span class="category-tag tag-${k}">${CATEGORIE_LABELS[k]}</span>
+                <span class="duiding-score" style="color: ${kleur};">${s.toFixed(1)}</span>
+              </div>
+              <div class="duiding-niveau" style="color: ${kleur};">${d.niveau}</div>
+              <p class="duiding-text">${d.tekst}</p>
+            </div>
+          `;
+        }).join('')}
+      </div>
+
+      <details class="answer-details">
+        <summary>Bekijk je antwoorden per vraag</summary>
+        <div class="answer-list">
+          ${VRAGEN.map(v => {
+            const s = state.antwoorden[v.id];
+            return `
+              <div class="answer-item">
+                <div class="answer-q">${escapeHtml(v.vraag)}</div>
+                <div class="answer-a">Score ${s}/4: ${escapeHtml(v.opties[s - 1])}</div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </details>
+
+      <div class="btn-row">
+        <button id="btn-print" class="btn-primary">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          Resultaat afdrukken
+        </button>
+        <button id="btn-restart" class="btn-secondary">Opnieuw beginnen</button>
+      </div>
+    </div>
+  `;
+
+  const ctx = document.getElementById('radar').getContext('2d');
+  chartInstance = new Chart(ctx, {
+    type: 'radar',
+    data: {
+      labels: ['Instrumentele vaardigheid', 'Kennis en begrip', 'Ethisch handelen'],
+      datasets: [{
+        label: 'Jouw score',
+        data: [scores.instrumenteel, scores.kennis, scores.ethisch],
+        backgroundColor: 'rgba(14, 138, 138, 0.18)',
+        borderColor: '#0E8A8A',
+        borderWidth: 2.5,
+        pointBackgroundColor: '#0E8A8A',
+        pointBorderColor: '#fff',
+        pointBorderWidth: 2,
+        pointRadius: 6,
+        pointHoverRadius: 8
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#1A1A1A',
+          padding: 12,
+          titleFont: { family: 'Inter', size: 13 },
+          bodyFont: { family: 'Inter', size: 13 },
+          callbacks: { label: (ctx) => ' ' + ctx.parsed.r.toFixed(1) + ' / 4' }
+        }
+      },
+      scales: {
+        r: {
+          beginAtZero: true,
+          min: 0,
+          max: 4,
+          ticks: {
+            stepSize: 1,
+            color: '#9C9C99',
+            font: { family: 'Inter', size: 11 },
+            backdropColor: 'transparent'
+          },
+          grid: { color: '#E5E5E2' },
+          angleLines: { color: '#E5E5E2' },
+          pointLabels: {
+            color: '#1A1A1A',
+            font: { family: 'Bricolage Grotesque', size: 14, weight: '500' }
+          }
+        }
+      }
+    }
+  });
+
+  document.getElementById('btn-print').onclick = () => window.print();
+  document.getElementById('btn-restart').onclick = () => {
+    if (confirm('Weet je zeker dat je opnieuw wilt beginnen? Je huidige antwoorden worden gewist.')) {
+      state = { antwoorden: {}, huidigeVraag: 0, scherm: 'intro' };
+      render();
+    }
+  };
+}
+
+render();
+</script>
+
+</body>
+</html>
